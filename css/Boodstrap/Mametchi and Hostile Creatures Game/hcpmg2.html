@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hostile Creatures Protecting Mametchi - Infinite Sandbox</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    body {
+      background-color: #121218;
+      color: #f0f0f5;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+    header {
+      background: #1c1c26;
+      padding: 8px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid #323246;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .title-area h1 {
+      font-size: 16px;
+      color: #ffd700;
+    }
+    .title-area p {
+      font-size: 11px;
+      color: #aaaacc;
+    }
+    .stats {
+      display: flex;
+      gap: 16px;
+      font-size: 14px;
+      font-weight: bold;
+    }
+    .stat-badge {
+      background: #282838;
+      padding: 5px 12px;
+      border-radius: 6px;
+      border: 1px solid #444460;
+    }
+    .stat-badge span {
+      color: #00ffcc;
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    button {
+      background: #3a3a52;
+      color: white;
+      border: 1px solid #5a5a7a;
+      padding: 6px 12px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: bold;
+      transition: 0.15s;
+    }
+    button:hover {
+      background: #505070;
+    }
+    button.danger {
+      background: #7a2828;
+      border-color: #a83838;
+    }
+    button.danger:hover {
+      background: #9a3232;
+    }
+    button.active-toggle {
+      background: #287a48;
+      border-color: #38a864;
+    }
+    .main-container {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+    .sidebar {
+      width: 310px;
+      background: #181822;
+      border-right: 2px solid #323246;
+      overflow-y: auto;
+      padding: 10px;
+    }
+    .category {
+      margin-bottom: 12px;
+    }
+    .category-title {
+      font-size: 12px;
+      font-weight: bold;
+      text-transform: uppercase;
+      color: #ff9944;
+      margin-bottom: 6px;
+      padding-bottom: 3px;
+      border-bottom: 1px solid #2e2e40;
+    }
+    .unit-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+    .unit-btn {
+      background: #242434;
+      border: 1px solid #3c3c54;
+      padding: 6px 8px;
+      text-align: left;
+      border-radius: 5px;
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .unit-btn:hover {
+      background: #303046;
+    }
+    .unit-btn.selected {
+      background: #2b4c7e;
+      border-color: #5ea2ff;
+      box-shadow: 0 0 8px rgba(94, 162, 255, 0.4);
+    }
+    .unit-name {
+      font-weight: bold;
+      color: #ffffff;
+    }
+    .unit-sub {
+      font-size: 9px;
+      color: #99bbff;
+    }
+    .canvas-wrapper {
+      flex: 1;
+      position: relative;
+      background: #1b221b;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+    .overlay-hint {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      background: rgba(18, 18, 24, 0.85);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      border: 1px solid #3a3a52;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="title-area">
+    <h1>Hostile Creatures Protecting Mametchi — Infinite Sandbox</h1>
+    <p>Click or Drag on the Arena to Spawn Infinite Bite-Only Defenders!</p>
+  </div>
+  <div class="stats">
+    <div class="stat-badge">Points: <span>&infin;</span></div>
+    <div class="stat-badge">Creatures Placed: <span id="defenderCount">0</span> / <span>&infin;</span></div>
+    <div class="stat-badge">Mametchi HP: <span id="mametchiHp">1000</span></div>
+    <div class="stat-badge">Enemies Defeated: <span id="killCount">0</span></div>
+  </div>
+  <div class="controls">
+    <button id="spawnWaveBtn">Spawn Enemy Wave</button>
+    <button id="autoWaveBtn" class="active-toggle">Auto-Waves: ON</button>
+    <button id="clearDefendersBtn" class="danger">Clear Defenders</button>
+    <button id="healMametchiBtn">Heal Mametchi</button>
+  </div>
+</header>
+
+<div class="main-container">
+  <div class="sidebar" id="sidebar"></div>
+  <div class="canvas-wrapper">
+    <canvas id="gameCanvas"></canvas>
+    <div class="overlay-hint" id="selectedBanner">Selected: Castle XYZ Rat (Click or Hold-Drag anywhere to place)</div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+  canvas.width = canvas.parentElement.clientWidth;
+  canvas.height = canvas.parentElement.clientHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+// All Hostile Creature Definitions (Original Shapes + Bite-Only Attack)
+const CREATURE_ROSTER = [
+  // Castle XYZ (From User's Custom Drawing)
+  { id: 'cxyz_rat', name: 'Castle XYZ Rat', cat: 'Castle XYZ', size: 22, speed: 2.3, dmg: 26, biteRate: 22, color: '#0a0a0c' },
+  { id: 'cxyz_mouse', name: 'Castle XYZ Mouse', cat: 'Castle XYZ', size: 15, speed: 3.1, dmg: 18, biteRate: 16, color: '#0a0a0c' },
+
+  // Dark Fantasy RPG Swarms
+  { id: 'df_field_mouse', name: 'Field Mouse', cat: 'Dark Fantasy RPG Swarms', size: 13, speed: 3.3, dmg: 15, biteRate: 15, color: '#7a6352' },
+  { id: 'df_swarm_rats', name: 'Swarm of Rats', cat: 'Dark Fantasy RPG Swarms', size: 24, speed: 2.6, dmg: 32, biteRate: 14, color: '#42362e' },
+  { id: 'df_bat', name: 'Shadow Bat', cat: 'Dark Fantasy RPG Swarms', size: 16, speed: 3.8, dmg: 20, biteRate: 18, color: '#2b1d38' },
+  { id: 'df_crow', name: 'Carrion Crow', cat: 'Dark Fantasy RPG Swarms', size: 17, speed: 3.5, dmg: 22, biteRate: 18, color: '#181820' },
+
+  // A Plague Tale Series
+  { id: 'pt_macula_rat', name: 'Macula Plague Rat', cat: 'Plague Tale Series', size: 17, speed: 3.2, dmg: 25, biteRate: 14, color: '#1e1918' },
+  { id: 'pt_albino_rat', name: 'Albino Plague Rat', cat: 'Plague Tale Series', size: 17, speed: 3.0, dmg: 28, biteRate: 15, color: '#e6dfd5' },
+  { id: 'pt_rat_cyclone', name: 'Plague Rat Tornado', cat: 'Plague Tale Series', size: 28, speed: 2.4, dmg: 45, biteRate: 12, color: '#261c1a' },
+
+  // The Backrooms
+  { id: 'br_bacteria', name: 'Bacteria (Entity 0)', cat: 'The Backrooms', size: 24, speed: 2.8, dmg: 35, biteRate: 18, color: '#111111' },
+  { id: 'br_smiler', name: 'Smiler', cat: 'The Backrooms', size: 20, speed: 3.2, dmg: 30, biteRate: 18, color: '#050505' },
+  { id: 'br_hound', name: 'Hound', cat: 'The Backrooms', size: 20, speed: 3.4, dmg: 28, biteRate: 16, color: '#5c4a3e' },
+  { id: 'br_skinstealer', name: 'Skin-Stealer', cat: 'The Backrooms', size: 22, speed: 2.3, dmg: 34, biteRate: 22, color: '#c8a696' },
+  { id: 'br_deathmoth', name: 'Deathmoth', cat: 'The Backrooms', size: 19, speed: 3.5, dmg: 24, biteRate: 17, color: '#6b4e31' },
+
+  // BFDI (Hostile Creatures ONLY - No Evil Leafy, Four, or Contestants)
+  { id: 'bfdi_fish', name: 'BFDI Fish Monster', cat: 'BFDI (Hostile Creatures)', size: 28, speed: 2.1, dmg: 42, biteRate: 24, color: '#2b5b84' },
+  { id: 'bfdi_bug', name: 'BFDI Bug (BFB)', cat: 'BFDI (Hostile Creatures)', size: 16, speed: 3.2, dmg: 22, biteRate: 16, color: '#528b3e' },
+  { id: 'bfdi_dragon', name: 'BFDI Dragon', cat: 'BFDI (Hostile Creatures)', size: 29, speed: 2.4, dmg: 45, biteRate: 24, color: '#b83227' },
+  { id: 'bfdi_worm', name: 'BFDI Giant Worm', cat: 'BFDI (Hostile Creatures)', size: 25, speed: 2.2, dmg: 36, biteRate: 20, color: '#8a5a6e' },
+
+  // Rayman Series
+  { id: 'ray_antitoon', name: 'Antitoon (Darktoon)', cat: 'Rayman Series', size: 16, speed: 3.1, dmg: 22, biteRate: 16, color: '#1b1d36' },
+  { id: 'ray_hoodlum', name: 'Hoodlum', cat: 'Rayman Series', size: 21, speed: 2.2, dmg: 28, biteRate: 20, color: '#4d3627' },
+  { id: 'ray_pirate', name: 'Robo-Pirate', cat: 'Rayman Series', size: 22, speed: 2.1, dmg: 32, biteRate: 22, color: '#4a5568' },
+  { id: 'ray_livingstone', name: 'Livingstone', cat: 'Rayman Series', size: 21, speed: 2.3, dmg: 26, biteRate: 20, color: '#3b7a57' },
+  { id: 'ray_piranha', name: 'Rayman Piranha', cat: 'Rayman Series', size: 17, speed: 3.4, dmg: 27, biteRate: 15, color: '#c53030' },
+
+  // Half-Life, Half-Life 2 & GMod
+  { id: 'hl_headcrab', name: 'Headcrab', cat: 'Half-Life / HL2 / GMod', size: 16, speed: 3.1, dmg: 24, biteRate: 16, color: '#c69c72' },
+  { id: 'hl_fastcrab', name: 'Fast Headcrab', cat: 'Half-Life / HL2 / GMod', size: 15, speed: 4.2, dmg: 20, biteRate: 12, color: '#d8b48a' },
+  { id: 'hl_poisoncrab', name: 'Poison Headcrab', cat: 'Half-Life / HL2 / GMod', size: 18, speed: 2.5, dmg: 38, biteRate: 24, color: '#2d2926' },
+  { id: 'hl_bullsquid', name: 'Bullsquid', cat: 'Half-Life / HL2 / GMod', size: 23, speed: 2.4, dmg: 34, biteRate: 20, color: '#7c6f46' },
+  { id: 'hl_houndeye', name: 'Houndeye', cat: 'Half-Life / HL2 / GMod', size: 19, speed: 2.8, dmg: 26, biteRate: 18, color: '#a89f68' },
+  { id: 'hl_antlion', name: 'Antlion', cat: 'Half-Life / HL2 / GMod', size: 22, speed: 3.3, dmg: 32, biteRate: 17, color: '#556b2f' },
+  { id: 'hl_barnacle', name: 'Barnacle', cat: 'Half-Life / HL2 / GMod', size: 20, speed: 1.4, dmg: 40, biteRate: 22, color: '#7a2e3a' },
+  { id: 'hl_snark', name: 'Snark', cat: 'Half-Life / HL2 / GMod', size: 12, speed: 4.0, dmg: 18, biteRate: 11, color: '#b22222' },
+  { id: 'hl_ichthyosaur', name: 'Ichthyosaur', cat: 'Half-Life / HL2 / GMod', size: 26, speed: 2.7, dmg: 42, biteRate: 21, color: '#3b596a' }
+];
+
+// Enemy Types: Drums, Taikos, Timpanis, Violins, Kings, Female Kings
+const ENEMY_TYPES = [
+  { id: 'drum', name: 'Drum', hp: 85, speed: 1.05, dmg: 8, size: 20, color: '#d9534f' },

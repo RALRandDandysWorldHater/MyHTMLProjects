@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Hostile Creatures Protecting Mametchi - 3D Sandbox</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body { overflow: hidden; background: #111; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #fff; }
+  #hud {
+    position: absolute; top: 10px; left: 10px; z-index: 10;
+    background: rgba(15, 15, 22, 0.85); border: 2px solid #444;
+    border-radius: 10px; padding: 12px 16px; pointer-events: none;
+  }
+  #hud h1 { font-size: 16px; color: #ffd700; margin-bottom: 6px; }
+  .stat { font-size: 14px; margin: 3px 0; }
+  .inf { color: #00ffcc; font-weight: bold; font-size: 16px; }
+  
+  #controls-bar {
+    position: absolute; bottom: 0; left: 0; width: 100%; height: 195px;
+    background: rgba(12, 12, 18, 0.92); border-top: 2px solid #555;
+    display: flex; flex-direction: column; z-index: 10; padding: 8px 12px;
+  }
+  #top-actions {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;
+  }
+  #tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tab {
+    background: #252535; border: 1px solid #555; color: #ddd;
+    padding: 4px 10px; border-radius: 5px; cursor: pointer; font-size: 12px;
+  }
+  .tab.active { background: #ffd700; color: #000; font-weight: bold; border-color: #fff; }
+  
+  #action-btns { display: flex; gap: 8px; }
+  .act-btn {
+    background: #d9534f; border: none; color: white; padding: 5px 12px;
+    border-radius: 5px; cursor: pointer; font-weight: bold; font-size: 12px;
+  }
+  .act-btn.wave { background: #28a745; }
+  .act-btn:hover { opacity: 0.85; }
+
+  #roster {
+    display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; flex: 1;
+  }
+  .card {
+    min-width: 135px; max-width: 135px; background: #1e1e2c; border: 2px solid #444;
+    border-radius: 8px; padding: 6px; cursor: pointer; display: flex;
+    flex-direction: column; justify-content: space-between; transition: 0.15s;
+  }
+  .card:hover { border-color: #aaa; transform: translateY(-2px); }
+  .card.selected { border-color: #00ffcc; background: #193333; box-shadow: 0 0 10px rgba(0,255,204,0.4); }
+  .card-title { font-size: 12px; font-weight: bold; color: #fff; line-height: 1.2; }
+  .card-src { font-size: 10px; color: #aaa; margin-top: 2px; }
+  .card-desc { font-size: 10px; color: #88ff88; margin-top: 4px; }
+
+  #help {
+    position: absolute; top: 10px; right: 10px; background: rgba(15,15,22,0.85);
+    border: 2px solid #444; border-radius: 10px; padding: 10px 14px;
+    font-size: 12px; pointer-events: none; line-height: 1.5;
+  }
+</style>
+<!-- Three.js CDN for 3D Graphics -->
+<script src="https://cloudflare.com"></script>
+</head>
+<body>
+
+<div id="hud">
+  <h1>Hostile Creatures Protecting Mametchi (3D)</h1>
+  <div class="stat">Player Points: <span class="inf">∞ (INFINITY)</span></div>
+  <div class="stat">Creature Limit: <span class="inf">∞ (INFINITY)</span></div>
+  <div class="stat">Mametchi HP: <span id="hp-text" style="color:#ff6666;font-weight:bold;">1000 / 1000</span></div>
+  <div class="stat">Active Defenders: <span id="def-count">0</span> | Invaders: <span id="inv-count">0</span></div>
+  <div class="stat" id="status-msg" style="color:#ffd700;">Click on the 3D arena ground to summon selected creature!</div>
+</div>
+
+<div id="help">
+  <b>3D Sandbox Controls:</b><br>
+  • <b>Left Click Ground:</b> Summon Hostile Creature (Infinite)<br>
+  • <b>Right Drag:</b> Rotate 3D Camera<br>
+  • <b>Scroll Wheel:</b> Zoom In / Out<br>
+  • <b>Attack Mode:</b> Bite Only (All Defenders)
+</div>
+
+<div id="controls-bar">
+  <div id="top-actions">
+    <div id="tabs">
+      <button class="tab active" onclick="filterRoster('ALL', this)">All Universes</button>
+      <button class="tab" onclick="filterRoster('Castle XYZ', this)">Castle XYZ</button>
+      <button class="tab" onclick="filterRoster('Plague Tales', this)">Plague Tales</button>
+      <button class="tab" onclick="filterRoster('Dark Fantasy RPG', this)">Dark Fantasy RPG</button>
+      <button class="tab" onclick="filterRoster('Backrooms', this)">Backrooms</button>
+      <button class="tab" onclick="filterRoster('BFDI', this)">BFDI Monsters</button>
+      <button class="tab" onclick="filterRoster('Rayman', this)">Rayman</button>
+      <button class="tab" onclick="filterRoster('Half-Life & GMod', this)">Half-Life & GMod</button>
+    </div>
+    <div id="action-btns">
+      <button class="act-btn wave" onclick="spawnInvaderWave()">+ Spawn Invader Wave</button>
+      <button class="act-btn" onclick="clearDefenders()">Clear Defenders</button>
+    </div>
+  </div>
+  <div id="roster"></div>
+</div>
+
+<script>
+// --- 1. ROSTER DATA (Exact Original Shapes & Names Requested) ---
+// Note: No section named "Ground Creatures"
+const CREATURES = [
+  // Castle XYZ (Based on User Drawing)
+  { id: 'cxyz_rat', name: 'Castle XYZ Rat', src: 'Castle XYZ', type: 'cxyz_rat', scale: 1.25, speed: 6.5, dmg: 28, fly: false, desc: 'Black, purple ears, 2 red eyes, wavy tail' },
+  { id: 'cxyz_mouse', name: 'Castle XYZ Mouse', src: 'Castle XYZ', type: 'cxyz_mouse', scale: 0.85, speed: 8.0, dmg: 18, fly: false, desc: 'Small black mouse, purple ears, 2 red eyes' },
+
+  // Plague Tales Series
+  { id: 'plague_rat', name: 'Plague Rat', src: 'Plague Tales', type: 'plague_rat', scale: 1.0, speed: 7.5, dmg: 25, fly: false, desc: 'Glowing red eyes, feral matted fur, relentless bite' },
+  { id: 'plague_swarm', name: 'Plague Rat Swarm', src: 'Plague Tales', type: 'plague_swarm', scale: 0.9, speed: 8.2, dmg: 45, fly: false, desc: 'Pack of 5 Plague Rats biting together' },
+
+  // Dark Fantasy RPG Swarms (Exact names + Flapping animations)
+  { id: 'df_rat', name: 'Rat', src: 'Dark Fantasy RPG', type: 'df_rat', scale: 1.05, speed: 6.8, dmg: 22, fly: false, desc: 'Single giant dungeon rat with sharp incisors' },
+  { id: 'df_field_mouse', name: 'Field Mouse', src: 'Dark Fantasy RPG', type: 'df_field_mouse', scale: 0.75, speed: 8.5, dmg: 15, fly: false, desc: 'Fast brown woodland mouse with quick bite' },
+  { id: 'df_swarm_rats', name: 'Swarm of Rats', src: 'Dark Fantasy RPG', type: 'df_swarm_rats', scale: 0.85, speed: 7.4, dmg: 40, fly: false, desc: 'Cluster of 4 dark fantasy dungeon rats' },
+  { id: 'df_bat', name: 'Bat', src: 'Dark Fantasy RPG', type: 'df_bat', scale: 1.0, speed: 9.0, dmg: 24, fly: true, desc: 'Flapping winged cave bat that swoops to bite' },
+  { id: 'df_crow', name: 'Crow', src: 'Dark Fantasy RPG', type: 'df_crow', scale: 1.0, speed: 8.8, dmg: 26, fly: true, desc: 'Flapping black carrion crow with sharp beak' },
+
+  // Backrooms Hostile Entities
+  { id: 'br_hound', name: 'Hound', src: 'Backrooms', type: 'br_hound', scale: 1.2, speed: 8.5, dmg: 35, fly: false, desc: 'Quadruped entity with wild black hair & wide jaws' },
+  { id: 'br_smiler', name: 'Smiler', src: 'Backrooms', type: 'br_smiler', scale: 1.3, speed: 7.2, dmg: 42, fly: true, desc: 'Floating glowing white eyes and toothed smile' },
+  { id: 'br_skin', name: 'Skin-Stealer', src: 'Backrooms', type: 'br_skin', scale: 1.35, speed: 6.0, dmg: 45, fly: false, desc: 'Tall pale humanoid entity with gaping mouth' },
+  { id: 'br_bacteria', name: 'Bacteria Entity', src: 'Backrooms', type: 'br_bacteria', scale: 1.4, speed: 7.8, dmg: 48, fly: false, desc: 'Tall tangled black wire-like monster' },
+  { id: 'br_deathmoth', name: 'Deathmoth', src: 'Backrooms', type: 'br_deathmoth', scale: 1.1, speed: 8.4, dmg: 30, fly: true, desc: 'Giant flapping winged moth entity' },
+
+  // BFDI Hostile Creatures (Monsters only - NO Evil Leafy, Four, or contestants)
+  { id: 'bfdi_bug', name: 'BFDI Bug', src: 'BFDI', type: 'bfdi_bug', scale: 1.1, speed: 7.5, dmg: 28, fly: false, desc: 'Purple multi-legged insect monster with mandibles' },
+  { id: 'bfdi_fish', name: 'Fish Monster', src: 'BFDI', type: 'bfdi_fish', scale: 1.35, speed: 6.2, dmg: 38, fly: false, desc: 'Giant teal spiky-finned fish beast with huge jaws' },
+  { id: 'bfdi_dragon', name: 'BFDI Dragon', src: 'BFDI', type: 'bfdi_dragon', scale: 1.5, speed: 7.0, dmg: 50, fly: true, desc: 'Flapping winged green dragon monster' },
+
+  // Rayman Hostile Creatures
+  { id: 'ray_piranha', name: 'Red Piranha', src: 'Rayman', type: 'ray_piranha', scale: 1.05, speed: 8.0, dmg: 30, fly: true, desc: 'Snapping red piranha fish with huge white teeth' },
+  { id: 'ray_hoodlum', name: 'Hoodmonger', src: 'Rayman', type: 'ray_hoodlum', scale: 1.2, speed: 6.0, dmg: 34, fly: false, desc: 'burlap-hooded creature with glowing yellow eyes' },
+  { id: 'ray_henchman', name: 'Robo-Pirate', src: 'Rayman', type: 'ray_henchman', scale: 1.25, speed: 6.3, dmg: 38, fly: false, desc: 'Iron-jawed robotic pirate chomping enemies' },
+  { id: 'ray_antitoon', name: 'Darktoon', src: 'Rayman', type: 'ray_antitoon', scale: 0.95, speed: 8.6, dmg: 24, fly: false, desc: 'Spiky dark purple sphere with sharp toothy grin' },
+
+  // Half-Life, Half-Life 2 & GMod Hostile Creatures
+  { id: 'hl_headcrab', name: 'Headcrab', src: 'Half-Life & GMod', type: 'hl_headcrab', scale: 0.95, speed: 8.2, dmg: 26, fly: false, desc: 'Tan 4-legged parasite leaping to bite' },
+  { id: 'hl_fastcrab', name: 'Fast Headcrab', src: 'Half-Life & GMod', type: 'hl_fastcrab', scale: 0.95, speed: 10.5, dmg: 28, fly: false, desc: 'Spider-legged rapid-biting headcrab' },
+  { id: 'hl_poisoncrab', name: 'Poison Headcrab', src: 'Half-Life & GMod', type: 'hl_poisoncrab', scale: 1.05, speed: 6.5, dmg: 44, fly: false, desc: 'Black hairy headcrab with venomous bite' },
+  { id: 'hl_antlion', name: 'Antlion', src: 'Half-Life & GMod', type: 'hl_antlion', scale: 1.3, speed: 8.0, dmg: 40, fly: true, desc: 'Chitinous insectoid with flapping wings & mandibles' },
+  { id: 'hl_bullsquid', name: 'Bullsquid', src: 'Half-Life & GMod', type: 'hl_bullsquid', scale: 1.35, speed: 6.4, dmg: 45, fly: false, desc: 'Bipedal tentacle-mouthed alien predator' },

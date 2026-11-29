@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Guardian of Mametchi</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      background: #14111d;
+      color: #f3effa;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    .hud {
+      width: 800px;
+      max-width: 95vw;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      padding: 10px 16px;
+      background: #211c30;
+      border: 2px solid #483c6b;
+      border-radius: 10px;
+      font-weight: 600;
+    }
+
+    .badge {
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: #332a4d;
+      color: #ffd166;
+    }
+
+    .danger {
+      color: #ff5964;
+    }
+
+    canvas {
+      background: radial-gradient(circle at center, #28213b 0%, #161221 100%);
+      border: 3px solid #594a85;
+      border-radius: 12px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.6);
+      max-width: 95vw;
+      cursor: crosshair;
+    }
+
+    .controls {
+      margin-top: 10px;
+      font-size: 0.9rem;
+      color: #b7aed1;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="hud">
+    <div>🛡️ <strong>Hostile Guardian</strong> protecting <strong>Mametchi</strong></div>
+    <div id="status" class="badge">Status: Guarding</div>
+    <div>Threats Repelled: <span id="score" class="badge">0</span></div>
+  </div>
+
+  <canvas id="arena" width="800" height="500"></canvas>
+
+  <div class="controls">
+    Move mouse inside the arena to threaten Mametchi — or click to spawn an intruder!
+  </div>
+
+  <script>
+    const canvas = document.getElementById('arena');
+    const ctx = canvas.getContext('2d');
+    const statusEl = document.getElementById('status');
+    const scoreEl = document.getElementById('score');
+
+    let score = 0;
+
+    // Mametchi (Protected Target in the center)
+    const mametchi = {
+      x: canvas.width / 2,
+      y: canvas.height / 2,
+      radius: 26,
+      scared: false,
+      bob: 0
+    };
+
+    // Hostile Guardian Creature
+    const guardian = {
+      x: canvas.width / 2 + 70,
+      y: canvas.height / 2,
+      radius: 28,
+      angle: 0,
+      orbitAngle: 0,
+      speed: 7.5,
+      state: 'PATROL', // PATROL, INTERCEPT, STRIKE
+      biteAnim: 0,
+      target: null
+    };
+
+    // Mouse cursor acts as a potential threat
+    const cursorThreat = {
+      x: -100,
+      y: -100,
+      active: false,
+      radius: 12
+    };
+
+    // Spawned click intruders
+    const intruders = [];
+
+    canvas.addEventListener('mousemove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      cursorThreat.x = (e.clientX - rect.left) * (canvas.width / rect.width);
+      cursorThreat.y = (e.clientY - rect.top) * (canvas.height / rect.height);
+      cursorThreat.active = true;
+    });
+
+    canvas.addEventListener('mouseleave', () => {
+      cursorThreat.active = false;
+    });
+
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = (e.clientX - rect.left) * (canvas.width / rect.width);
+      const y = (e.clientY - rect.top) * (canvas.height / rect.height);
+
+      // Don't spawn directly on top of Mametchi
+      if (Math.hypot(x - mametchi.x, y - mametchi.y) > 70) {
+        intruders.push({
+          x,
+          y,
+          radius: 16,
+          speed: 1.6 + Math.random() * 1.2,
+          knockbackX: 0,
+          knockbackY: 0,
+          hp: 2
+        });
+      }
+    });
+
+    function dist(a, b) {
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+
+    function update() {
+      mametchi.bob += 0.08;
+
+      // Update spawned intruders moving toward Mametchi
+      for (let i = intruders.length - 1; i >= 0; i--) {
+        const mob = intruders[i];
+        const angleToMametchi = Math.atan2(mametchi.y - mob.y, mametchi.x - mob.x);
+
+        mob.x += Math.cos(angleToMametchi) * mob.speed + mob.knockbackX;
+        mob.y += Math.sin(angleToMametchi) * mob.speed + mob.knockbackY;
+        mob.knockbackX *= 0.85;
+        mob.knockbackY *= 0.85;
+
+        // Keep intruder from touching Mametchi
+        const dMam = dist(mob, mametchi);
+        if (dMam < mametchi.radius + mob.radius + 8) {
+          const pushAngle = Math.atan2(mob.y - mametchi.y, mob.x - mametchi.x);
+          mob.x = mametchi.x + Math.cos(pushAngle) * (mametchi.radius + mob.radius + 8);
+          mob.y = mametchi.y + Math.sin(pushAngle) * (mametchi.radius + mob.radius + 8);
+        }
+
+        if (mob.hp <= 0) {
+          intruders.splice(i, 1);
+          score++;
+          scoreEl.textContent = score;
+        }
+      }
+
+      // Determine highest priority threat
+      let activeThreat = null;
+      let closestDist = Infinity;
+
+      for (const mob of intruders) {
+        const d = dist(mob, mametchi);
+        if (d < closestDist) {
+          closestDist = d;
+          activeThreat = mob;
+        }
+      }
+
+      // Check cursor threat if within danger zone (210px of Mametchi)
+      if (!activeThreat && cursorThreat.active) {
+        const dCursor = dist(cursorThreat, mametchi);
+        if (dCursor < 210) {
+          activeThreat = cursorThreat;
+        }
+      }
+
+      guardian.target = activeThreat;
+
+      if (activeThreat) {
+        mametchi.scared = dist(activeThreat, mametchi) < 160;
+        guardian.state = 'HOSTILE';
+        statusEl.textContent = 'Status: HOSTILE DEFENSE!';
+        statusEl.classList.add('danger');
+
+        // Position guardian directly between Mametchi and the threat, lunging forward
+        const threatAngle = Math.atan2(activeThreat.y - mametchi.y, activeThreat.x - mametchi.x);
+        const threatDist = dist(activeThreat, mametchi);
+        const interceptDist = Math.min(threatDist - 15, 130);
+
+        const desiredX = mametchi.x + Math.cos(threatAngle) * Math.max(55, interceptDist);
+        const desiredY = mametchi.y + Math.sin(threatAngle) * Math.max(55, interceptDist);
+
+        guardian.x += (desiredX - guardian.x) * 0.18;
+        guardian.y += (desiredY - guardian.y) * 0.18;
+        guardian.angle = Math.atan2(activeThreat.y - guardian.y, activeThreat.x - guardian.x);
+
+        // Bite / strike if close to threat
+        if (dist(guardian, activeThreat) < guardian.radius + activeThreat.radius + 14) {
+          guardian.biteAnim = 1;
+          if (activeThreat !== cursorThreat && Math.hypot(activeThreat.knockbackX, activeThreat.knockbackY) < 2) {
+            activeThreat.hp -= 1;
+            activeThreat.knockbackX = Math.cos(threatAngle) * 16;
+            activeThreat.knockbackY = Math.sin(threatAngle) * 16;
+          }
+        }
+      } else {
+        mametchi.scared = false;
+        guardian.state = 'PATROL';
+        statusEl.textContent = 'Status: Guarding';
+        statusEl.classList.remove('danger');
+
+        // Orbit around Mametchi calmly
+        guardian.orbitAngle += 0.03;
+        const desiredX = mametchi.x + Math.cos(guardian.orbitAngle) * 72;
+        const desiredY = mametchi.y + Math.sin(guardian.orbitAngle) * 72;
+
+        guardian.x += (desiredX - guardian.x) * 0.1;
+        guardian.y += (desiredY - guardian.y) * 0.1;
+        guardian.angle = guardian.orbitAngle + Math.PI / 2;
+      }
+
+      if (guardian.biteAnim > 0) {
+        guardian.biteAnim = Math.max(0, guardian.biteAnim - 0.12);
+      }
+    }
+
+    function drawMametchi() {
+      const bobY = Math.sin(mametchi.bob) * 2.5;
+      const x = mametchi.x;
+      const y = mametchi.y + bobY;
+
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Protective aura ring
+      ctx.beginPath();
+      ctx.arc(0, 0, 210, 0, Math.PI * 2);
+      ctx.strokeStyle = mametchi.scared ? 'rgba(255, 89, 100, 0.25)' : 'rgba(255, 224, 102, 0.1)';
+      ctx.setLineDash([6, 6]);
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Navy Ears
+      ctx.fillStyle = '#1d2b53';
+      ctx.beginPath();
+      ctx.ellipse(-13, -24, 7, 15, -0.2, 0, Math.PI * 2);
+      ctx.ellipse(13, -24, 7, 15, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Yellow Head
+      ctx.fillStyle = '#ffe066';
+      ctx.beginPath();
+      ctx.arc(0, 0, mametchi.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#1d2b53';
+      ctx.stroke();
+
+      // Eyes
+      ctx.fillStyle = '#1d2b53';
+      if (mametchi.scared) {
+        // Worried eyes
+        ctx.beginPath();
+        ctx.moveTo(-13, -5); ctx.lineTo(-6, -2); ctx.lineTo(-13, 1);
+        ctx.moveTo(13, -5); ctx.lineTo(6, -2); ctx.lineTo(13, 1);
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(-9, -3, 3.8, 0, Math.PI * 2);
+        ctx.arc(9, -3, 3.8, 0, Math.PI * 2);
+        ctx.fill();
+        // Eye shine
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(-10, -4.5, 1.3, 0, Math.PI * 2);
+        ctx.arc(8, -4.5, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Rosy Cheeks
+      ctx.fillStyle = '#ff8fa3';
+      ctx.beginPath();
+      ctx.arc(-15, 4, 4, 0, Math.PI * 2);
+      ctx.arc(15, 4, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Mouth
+      ctx.strokeStyle = '#1d2b53';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      if (mametchi.scared) {
+        ctx.arc(0, 8, 4, 0, Math.PI * 2);
+      } else {
+        ctx.arc(0, 4, 5, 0.1 * Math.PI, 0.9 * Math.PI);
+      }
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawGuardian() {
+      const isHostile = guardian.state === 'HOSTILE';
+      ctx.save();
+      ctx.translate(guardian.x, guardian.y);
+      ctx.rotate(guardian.angle);
+
+      // Hostile energy aura
+      if (isHostile) {
+        ctx.beginPath();
+        ctx.arc(0, 0, guardian.radius + 10 + Math.sin(Date.now() * 0.03) * 4, 0, Math.PI * 2);
+

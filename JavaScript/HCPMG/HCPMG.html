@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HCPMGV20 - 3D Hostile Creatures Protecting Mametchi</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background: #0d0f14;
+    color: #f0f4f8;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+  #top-bar {
+    background: linear-gradient(90deg, #161b26, #1f2738);
+    border-bottom: 2px solid #334155;
+    padding: 8px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    z-index: 10;
+  }
+  #title-area h1 {
+    font-size: 16px;
+    color: #38bdf8;
+    letter-spacing: 0.5px;
+  }
+  #title-area span {
+    font-size: 11px;
+    color: #94a3b8;
+  }
+  #stats-area {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    font-size: 13px;
+    font-weight: bold;
+  }
+  .stat-pill {
+    background: #0f172a;
+    border: 1px solid #334155;
+    padding: 4px 10px;
+    border-radius: 6px;
+  }
+  .stat-pill b { color: #fbbf24; }
+  .controls-area {
+    display: flex;
+    gap: 6px;
+  }
+  button.ctrl-btn {
+    background: #2563eb;
+    color: white;
+    border: none;
+    padding: 6px 10px;
+    border-radius: 5px;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+  button.ctrl-btn:hover { background: #1d4ed8; }
+  button.ctrl-btn.danger { background: #dc2626; }
+  button.ctrl-btn.danger:hover { background: #b91c1c; }
+  button.ctrl-btn.warn { background: #d97706; }
+  button.ctrl-btn.warn:hover { background: #b45309; }
+
+  #main-container {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+  }
+  #sidebar {
+    width: 320px;
+    background: #131722;
+    border-right: 2px solid #2a3447;
+    display: flex;
+    flex-direction: column;
+    z-index: 5;
+  }
+  #cat-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 8px;
+    background: #0f131c;
+    border-bottom: 1px solid #2a3447;
+  }
+  .cat-btn {
+    background: #1e293b;
+    color: #cbd5e1;
+    border: 1px solid #334155;
+    padding: 4px 7px;
+    font-size: 11px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .cat-btn.active {
+    background: #0284c7;
+    color: #fff;
+    border-color: #38bdf8;
+  }
+  #search-box {
+    padding: 6px 8px;
+    background: #0f131c;
+    border-bottom: 1px solid #2a3447;
+  }
+  #search-box input {
+    width: 100%;
+    padding: 5px 8px;
+    border-radius: 4px;
+    border: 1px solid #334155;
+    background: #1e293b;
+    color: #fff;
+    font-size: 12px;
+  }
+  #unit-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    align-content: start;
+  }
+  .unit-card {
+    background: #1e2536;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 6px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    transition: 0.12s;
+  }
+  .unit-card:hover { border-color: #38bdf8; background: #263047; }
+  .unit-card.selected {
+    border: 2px solid #fbbf24;
+    background: #2b354f;
+    box-shadow: 0 0 8px rgba(251, 191, 36, 0.35);
+  }
+  .unit-card canvas {
+    width: 48px;
+    height: 40px;
+    margin-bottom: 4px;
+  }
+  .unit-card .u-name {
+    font-size: 11px;
+    font-weight: bold;
+    color: #f1f5f9;
+    line-height: 1.2;
+  }
+  .unit-card .u-tag {
+    font-size: 9px;
+    color: #94a3b8;
+    margin-top: 2px;
+  }
+
+  #canvas-wrap {
+    flex: 1;
+    position: relative;
+    background: radial-gradient(circle at center, #1e293b 0%, #090d16 100%);
+  }
+  canvas#gameCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: crosshair;
+  }
+  #hud-overlay {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid #334155;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    pointer-events: none;
+  }
+  #hud-overlay b { color: #38bdf8; }
+</style>
+</head>
+<body>
+
+<div id="top-bar">
+  <div id="title-area">
+    <h1>HCPMGV20 — 3D Hostile Creatures Protecting Mametchi</h1>
+    <span>Left Click / Drag: Spawn Infinity Creatures | Right Drag: Rotate 3D Camera | Scroll: Zoom</span>
+  </div>
+  <div id="stats-area">
+    <div class="stat-pill">Points: <b>∞</b></div>
+    <div class="stat-pill">Spawn Limit: <b>∞</b></div>
+    <div class="stat-pill">Defenders: <b id="defCount">0</b></div>
+    <div class="stat-pill">Enemies: <b id="eneCount">0</b></div>
+    <div class="stat-pill">Wave: <b id="waveNum">1</b></div>
+    <div class="stat-pill">Mametchi HP: <b id="mametchiHp">1000</b></div>
+  </div>
+  <div class="controls-area">
+    <button class="ctrl-btn" onclick="spawnWaveNow()">+ Spawn Enemy Wave</button>
+    <button class="ctrl-btn warn" onclick="healMametchi()">Heal Mametchi</button>
+    <button class="ctrl-btn danger" onclick="clearDefenders()">Clear Creatures</button>
+  </div>
+</div>
+
+<div id="main-container">
+  <div id="sidebar">
+    <div id="cat-tabs"></div>
+    <div id="search-box">
+      <input type="text" id="unitSearch" placeholder="Search hostile creature..." oninput="renderUnitGrid()">
+    </div>
+    <div id="unit-list"></div>
+  </div>
+  <div id="canvas-wrap">
+    <canvas id="gameCanvas"></canvas>
+    <div id="hud-overlay">
+      Selected: <b id="selectedLabel">Castle XYZ Rat</b> | Attack Mode: <b>BITE ONLY</b> | Camera Angle: <b id="camAngleLabel">45°</b>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==========================================
+// 1. COMPLETE HOSTILE CREATURE ROSTER
+// ==========================================
+const ROSTER = [
+  // CASTLE XYZ (Matching User's Reference Drawing)
+  { id: 'cxyz_rat', name: 'Castle XYZ Rat', cat: 'Castle XYZ', shape: 'cxyz_rodent', size: 1.35, body: '#09090b', ear: '#6b5b73', eye: '#ef4444', speed: 2.3, dmg: 22, swarm: 1 },
+  { id: 'cxyz_mouse', name: 'Castle XYZ Mouse', cat: 'Castle XYZ', shape: 'cxyz_rodent', size: 0.95, body: '#09090b', ear: '#6b5b73', eye: '#ef4444', speed: 2.8, dmg: 15, swarm: 1 },
+
+  // DARK FANTASY RPG SWARMS (2 Ears on all Mice/Rats, Beak on Crows, Flapping on Bats & Crows)
+  { id: 'df_rat', name: 'Rat', cat: 'Dark Fantasy RPG', shape: 'rodent', size: 1.15, body: '#3f3f46', ear: '#a1a1aa', eye: '#ef4444', speed: 2.4, dmg: 16, swarm: 1 },
+  { id: 'df_swarm_rats', name: 'Swarm of Rats', cat: 'Dark Fantasy RPG', shape: 'rodent', size: 1.05, body: '#3f3f46', ear: '#a1a1aa', eye: '#ef4444', speed: 2.5, dmg: 14, swarm: 5 },
+  { id: 'df_mouse', name: 'Mouse', cat: 'Dark Fantasy RPG', shape: 'rodent', size: 0.85, body: '#71717a', ear: '#f472b6', eye: '#111827', speed: 2.8, dmg: 11, swarm: 1 },
+  { id: 'df_swarm_mouses', name: 'Swarm of Mouses', cat: 'Dark Fantasy RPG', shape: 'rodent', size: 0.82, body: '#71717a', ear: '#f472b6', eye: '#111827', speed: 2.9, dmg: 10, swarm: 5 },
+  { id: 'df_swarm_mouse', name: 'Swarm of Mouse', cat: 'Dark Fantasy RPG', shape: 'rodent', size: 0.82, body: '#82828b', ear: '#f472b6', eye: '#111827', speed: 2.9, dmg: 10, swarm: 5 },
+  { id: 'df_field_mouse', name: 'Field Mouse', cat: 'Dark Fantasy RPG', shape: 'rodent', size: 0.85, body: '#a16207', ear: '#fbcfe8', eye: '#111827', speed: 2.9, dmg: 11, swarm: 1 },
+  { id: 'df_swarm_field_mouse', name: 'Swarm of Field Mouse', cat: 'Dark Fantasy RPG', shape: 'rodent', size: 0.82, body: '#a16207', ear: '#fbcfe8', eye: '#111827', speed: 3.0, dmg: 10, swarm: 5 },
+  { id: 'df_brown_mouse', name: 'Brown Mouse', cat: 'Dark Fantasy RPG', shape: 'rodent', size: 0.85, body: '#78350f', ear: '#f9a8d4', eye: '#111827', speed: 2.8, dmg: 11, swarm: 1 },
+  { id: 'df_swarm_brown_mouse', name: 'Swarm of Brown Mouse', cat: 'Dark Fantasy RPG', shape: 'rodent', size: 0.82, body: '#78350f', ear: '#f9a8d4', eye: '#111827', speed: 2.9, dmg: 10, swarm: 5 },
+  { id: 'df_grey_mouse', name: 'Grey Mouse', cat: 'Dark Fantasy RPG', shape: 'rodent', size: 0.85, body: '#6b7280', ear: '#f472b6', eye: '#111827', speed: 2.8, dmg: 11, swarm: 1 },
+  { id: 'df_swarm_grey_mouse', name: 'Swarm of Grey Mouse', cat: 'Dark Fantasy RPG', shape: 'rodent', size: 0.82, body: '#6b7280', ear: '#f472b6', eye: '#111827', speed: 2.9, dmg: 10, swarm: 5 },
+  { id: 'df_bat', name: 'Bat', cat: 'Dark Fantasy RPG', shape: 'bat', size: 1.0, body: '#27272a', ear: '#52525b', eye: '#facc15', speed: 3.3, dmg: 14, swarm: 1, flying: true },
+  { id: 'df_swarm_bats', name: 'Swarm of Bats', cat: 'Dark Fantasy RPG', shape: 'bat', size: 0.92, body: '#27272a', ear: '#52525b', eye: '#facc15', speed: 3.4, dmg: 12, swarm: 5, flying: true },
+  { id: 'df_crow', name: 'Crow', cat: 'Dark Fantasy RPG', shape: 'crow', size: 1.05, body: '#0f172a', beak: '#f59e0b', eye: '#ef4444', speed: 3.2, dmg: 15, swarm: 1, flying: true },
+  { id: 'df_swarm_crows', name: 'Swarm of Crows', cat: 'Dark Fantasy RPG', shape: 'crow', size: 0.95, body: '#0f172a', beak: '#f59e0b', eye: '#ef4444', speed: 3.3, dmg: 13, swarm: 5, flying: true },
+
+  // PLAGUE TALE SERIES (All Rats from Plague Tale, 2 Ears)
+  { id: 'pt_plague_rat', name: 'Plague Rat', cat: 'Plague Tale', shape: 'rodent', size: 1.15, body: '#1c1917', ear: '#7f1d1d', eye: '#dc2626', speed: 2.7, dmg: 19, swarm: 1 },
+  { id: 'pt_plague_rat_swarm', name: 'Plague Rat Swarm', cat: 'Plague Tale', shape: 'rodent', size: 1.05, body: '#1c1917', ear: '#7f1d1d', eye: '#dc2626', speed: 2.8, dmg: 16, swarm: 6 },
+  { id: 'pt_white_rat', name: 'White Rat', cat: 'Plague Tale', shape: 'rodent', size: 1.15, body: '#f8fafc', ear: '#fca5a5', eye: '#ef4444', speed: 2.8, dmg: 20, swarm: 1 },
+  { id: 'pt_armored_rat', name: 'Armored Rat', cat: 'Plague Tale', shape: 'armored_rat', size: 1.25, body: '#475569', ear: '#94a3b8', eye: '#ef4444', speed: 2.2, dmg: 25, swarm: 1 },
+
+{ id: 'pt_alchemical_rat', name: 'Alchemical Rat', cat: 'Plague Tale', shape: 'rodent', size: 1.15, body: '#14532d', ear: '#4ade80', eye: '#a3e635', speed: 2.7, dmg: 22, swarm: 1 },
+// MARIO (Including Monty Mole and Swoop + All Classic Hostile Creatures)
+{ id: 'm_goomba', name: 'Goomba', cat: 'Mario', shape: 'goomba', size: 1.1, body: '#92400e', eye: '#ffffff', speed: 2.1, dmg: 15, swarm: 1 },
+{ id: 'm_koopa', name: 'Koopa Troopa', cat: 'Mario', shape: 'koopa', size: 1.15, body: '#16a34a', eye: '#facc15', speed: 2.3, dmg: 17, swarm: 1 },
+{ id: 'm_piranha', name: 'Piranha Plant', cat: 'Mario', shape: 'piranha', size: 1.25, body: '#dc2626', eye: '#ffffff', speed: 1.8, dmg: 24, swarm: 1 },
+{ id: 'm_chomp', name: 'Chain Chomp', cat: 'Mario', shape: 'chomp', size: 1.4, body: '#111827', eye: '#ffffff', speed: 2.9, dmg: 30, swarm: 1 },
+{ id: 'm_bullet', name: 'Bullet Bill', cat: 'Mario', shape: 'bullet', size: 1.2, body: '#18181b', eye: '#ffffff', speed: 3.5, dmg: 22, swarm: 1, flying: true },
+{ id: 'm_boo', name: 'Boo', cat: 'Mario', shape: 'boo', size: 1.15, body: '#f8fafc', eye: '#111827', speed: 2.5, dmg: 18, swarm: 1, flying: true },
+{ id: 'm_bobomb', name: 'Bob-omb', cat: 'Mario', shape: 'bobomb', size: 1.05, body: '#1e293b', eye: '#ffffff', speed: 2.4, dmg: 20, swarm: 1 },
+{ id: 'm_monty', name: 'Monty Mole', cat: 'Mario', shape: 'monty', size: 1.15, body: '#78350f', ear: '#fde68a', eye: '#111827', speed: 2.6, dmg: 19, swarm: 1 },
+{ id: 'm_swoop', name: 'Swoop', cat: 'Mario', shape: 'bat', size: 1.05, body: '#15803d', ear: '#86efac', eye: '#facc15', speed: 3.3, dmg: 16, swarm: 1, flying: true },
+{ id: 'm_shyguy', name: 'Shy Guy', cat: 'Mario', shape: 'shyguy', size: 1.1, body: '#dc2626', eye: '#111827', speed: 2.3, dmg: 16, swarm: 1 },
+{ id: 'm_wiggler', name: 'Wiggler', cat: 'Mario', shape: 'wiggler', size: 1.35, body: '#eab308', eye: '#111827', speed: 2.5, dmg: 23, swarm: 1 },
+{ id: 'm_thwomp', name: 'Thwomp', cat: 'Mario', shape: 'thwomp', size: 1.5, body: '#64748b', eye: '#ef4444', speed: 1.6, dmg: 32, swarm: 1 },
+{ id: 'm_buzzy', name: 'Buzzy Beetle', cat: 'Mario', shape: 'beetle', size: 1.05, body: '#1e3a8a', eye: '#ef4444', speed: 2.1, dmg: 17, swarm: 1 },
+{ id: 'm_spiny', name: 'Spiny', cat: 'Mario', shape: 'spiny', size: 1.05, body: '#b91c1c', eye: '#facc15', speed: 2.2, dmg: 20, swarm: 1 },
+{ id: 'm_cheep', name: 'Cheep Cheep', cat: 'Mario', shape: 'fish', size: 1.05, body: '#ef4444', eye: '#ffffff', speed: 2.6, dmg: 15, swarm: 1, flying: true },
+{ id: 'm_drybones', name: 'Dry Bones', cat: 'Mario', shape: 'koopa', size: 1.15, body: '#e2e8f0', eye: '#facc15', speed: 2.3, dmg: 19, swarm: 1 },
+// FORLORN HOLLOWS (Alex's Caves)
+{ id: 'fh_watcher', name: 'Watcher', cat: 'Forlorn Hollows', shape: 'watcher', size: 1.35, body: '#1e1b4b', eye: '#38bdf8', speed: 2.5, dmg: 25, swarm: 1 },
+{ id: 'fh_corrodent', name: 'Corrodent', cat: 'Forlorn Hollows', shape: 'rodent', size: 1.3, body: '#312e81', ear: '#6366f1', eye: '#a855f7', speed: 2.8, dmg: 24, swarm: 1 },
+{ id: 'fh_underzealot', name: 'Underzealot', cat: 'Forlorn Hollows', shape: 'cultist', size: 1.2, body: '#3b0764', eye: '#f43f5e', speed: 2.2, dmg: 21, swarm: 1 },
+{ id: 'fh_vesper', name: 'Vesper', cat: 'Forlorn Hollows', shape: 'bat', size: 1.25, body: '#4c1d95', ear: '#c084fc', eye: '#f43f5e', speed: 3.4, dmg: 22, swarm: 1, flying: true },
+{ id: 'fh_forsaken', name: 'Forsaken', cat: 'Forlorn Hollows', shape: 'forsaken', size: 1.65, body: '#0f172a', eye: '#ec4899', speed: 2.4, dmg: 38, swarm: 1 },
+// BACKROOMS (Including smaller entities WITHOUT the word "Small" in names)
+{ id: 'br_hound', name: 'Hound', cat: 'Backrooms', shape: 'hound', size: 1.25, body: '#292524', eye: '#ffffff', speed: 3.1, dmg: 24, swarm: 1 },
+{ id: 'br_skinstealer', name: 'Skin-Stealer', cat: 'Backrooms', shape: 'humanoid', size: 1.35, body: '#d6d3d1', eye: '#ffffff', speed: 2.4, dmg: 26, swarm: 1 },
+{ id: 'br_smiler', name: 'Smiler', cat: 'Backrooms', shape: 'smiler', size: 1.2, body: '#09090b', eye: '#ffffff', speed: 3.0, dmg: 25, swarm: 1, flying: true },
+{ id: 'br_deathmoth', name: 'Deathmoth', cat: 'Backrooms', shape: 'bat', size: 1.15, body: '#713f12', ear: '#fde047', eye: '#ef4444', speed: 3.2, dmg: 20, swarm: 1, flying: true },
+{ id: 'br_clump', name: 'Clump', cat: 'Backrooms', shape: 'clump', size: 1.35, body: '#57534e', eye: '#ef4444', speed: 2.3, dmg: 27, swarm: 1 },
+{ id: 'br_wretch', name: 'Wretch', cat: 'Backrooms', shape: 'humanoid', size: 1.2, body: '#991b1b', eye: '#fca5a5', speed: 2.7, dmg: 22, swarm: 1 },
+{ id: 'br_partygoer', name: 'Partygoer', cat: 'Backrooms', shape: 'partygoer', size: 1.25, body: '#facc15', eye: '#dc2626', speed: 2.5, dmg: 24, swarm: 1 },
+{ id: 'br_bacteria', name: 'Bacteria', cat: 'Backrooms', shape: 'bacteria', size: 1.45, body: '#09090b', eye: '#ef4444', speed: 3.2, dmg: 29, swarm: 1 },
+{ id: 'br_deathrat', name: 'Death Rat', cat: 'Backrooms', shape: 'rodent', size: 0.85, body: '#44403c', ear: '#a8a29e', eye: '#ef4444', speed: 3.1, dmg: 16, swarm: 1 },
+{ id: 'br_crawlmite', name: 'Crawl-Mite', cat: 'Backrooms', shape: 'bug', size: 0.72, body: '#78350f', eye: '#ef4444', speed: 3.3, dmg: 13, swarm: 3 },
+// BFDI (Hostile Creatures Only - No Evil Leafy, Four, or Contestants)
+{ id: 'bfdi_bugs', name: 'Bugs', cat: 'BFDI', shape: 'bug', size: 0.85, body: '#65a30d', eye: '#ef4444', speed: 3.0, dmg: 14, swarm: 4 },
+{ id: 'bfdi_piranha', name: 'Piranha', cat: 'BFDI', shape: 'fish', size: 1.05, body: '#dc2626', eye: '#ffffff', speed: 2.9, dmg: 19, swarm: 1, flying: true },
+{ id: 'bfdi_fishes', name: 'Fishes', cat: 'BFDI', shape: 'fish', size: 0.95, body: '#0284c7', eye: '#ffffff', speed: 2.8, dmg: 15, swarm: 3, flying: true },
+{ id: 'bfdi_shark', name: 'Shark', cat: 'BFDI', shape: 'shark', size: 1.4, body: '#475569', eye: '#ffffff', speed: 2.8, dmg: 27, swarm: 1, flying: true },
+{ id: 'bfdi_fishmonster', name: 'Fish Monster', cat: 'BFDI', shape: 'shark', size: 1.6, body: '#0f766e', eye: '#facc15', speed: 2.5, dmg: 34, swarm: 1 },
+{ id: 'bfdi_dragon', name: 'Dragon', cat: 'BFDI', shape: 'dragon', size: 1.65, body: '#15803d', eye: '#facc15', speed: 2.7, dmg: 36, swarm: 1, flying: true },
+{ id: 'bfdi_mechfish', name: 'Mechanical Fish', cat: 'BFDI', shape: 'fish', size: 1.25, body: '#94a3b8', eye: '#ef4444', speed: 2.9, dmg: 25, swarm: 1, flying: true },
+{ id: 'bfdi_lavamonster', name: 'Lava Monster', cat: 'BFDI', shape: 'golem', size: 1.55, body: '#ea580c', eye: '#fef08a', speed: 2.1, dmg: 33, swarm: 1 },
+// RAYMAN (Including Dark Creatures & Classic Enemies)
+{ id: 'ray_darktoon', name: 'Darktoon', cat: 'Rayman', shape: 'darktoon', size: 1.05, body: '#1e1b4b', eye: '#facc15', speed: 2.8, dmg: 18, swarm: 1 },
+{ id: 'ray_antitoon', name: 'Antitoon', cat: 'Rayman', shape: 'darktoon', size: 1.0, body: '#312e81', eye: '#ffffff', speed: 2.9, dmg: 17, swarm: 1 },
+{ id: 'ray_darkcreature', name: 'Dark Creature', cat: 'Rayman', shape: 'darkcreature', size: 1.3, body: '#09090b', eye: '#ef4444', speed: 2.9, dmg: 25, swarm: 1 },
+{ id: 'ray_blacklum', name: 'Black Lum', cat: 'Rayman', shape: 'bat', size: 0.95, body: '#18181b', ear: '#ef4444', eye: '#facc15', speed: 3.3, dmg: 16, swarm: 1, flying: true },
+{ id: 'ray_zombiechicken', name: 'Zombie Chicken', cat: 'Rayman', shape: 'crow', size: 1.1, body: '#65a30d', beak: '#facc15', eye: '#ef4444', speed: 3.0, dmg: 19, swarm: 1, flying: true },
+{ id: 'ray_hoodlum', name: 'Hoodlum', cat: 'Rayman', shape: 'cultist', size: 1.25, body: '#78350f', eye: '#facc15', speed: 2.3, dmg: 22, swarm: 1 },
+{ id: 'ray_livingstone', name: 'Livingstone', cat: 'Rayman', shape: 'humanoid', size: 1.2, body: '#15803d', eye: '#facc15', speed: 2.3, dmg: 20, swarm: 1 },
+{ id: 'ray_psyclops', name: 'Psyclops', cat: 'Rayman', shape: 'thwomp', size: 1.4, body: '#7e22ce', eye: '#facc15', speed: 1.9, dmg: 28, swarm: 1 },
+// HALF-LIFE, HALF-LIFE 2 & GMOD
+{ id: 'hl_headcrab', name: 'Headcrab', cat: 'Half-Life & GMod', shape: 'headcrab', size: 1.0, body: '#d6a374', eye: '#111827', speed: 2.9, dmg: 18, swarm: 1 },
+{ id: 'hl_fastheadcrab', name: 'Fast Headcrab', cat: 'Half-Life & GMod', shape: 'headcrab', size: 0.95, body: '#e7e5e4', eye: '#ef4444', speed: 3.7, dmg: 17, swarm: 1 },
+{ id: 'hl_poisonheadcrab', name: 'Poison Headcrab', cat: 'Half-Life & GMod', shape: 'headcrab', size: 1.05, body: '#18181b', eye: '#ef4444', speed: 2.6, dmg: 24, swarm: 1 },
+{ id: 'hl_bullsquid', name: 'Bullsquid', cat: 'Half-Life & GMod', shape: 'bullsquid', size: 1.4, body: '#ca8a04', eye: '#ef4444', speed: 2.4, dmg: 28, swarm: 1 },
+{ id: 'hl_houndeye', name: 'Houndeye', cat: 'Half-Life & GMod', shape: 'houndeye', size: 1.15, body: '#eab308', eye: '#111827', speed: 2.7, dmg: 21, swarm: 1 },
+{ id: 'hl_antlion', name: 'Antlion', cat: 'Half-Life & GMod', shape: 'bug', size: 1.25, body: '#65a30d', eye: '#facc15', speed: 3.1, dmg: 23, swarm: 1 },
+{ id: 'hl_antlionguard', name: 'Antlion Guard', cat: 'Half-Life & GMod', shape: 'golem', size: 1.65, body: '#3f6212', eye: '#facc15', speed: 2.3, dmg: 38, swarm: 1 },
+{ id: 'hl_barnacle', name: 'Barnacle', cat: 'Half-Life & GMod', shape: 'barnacle', size: 1.15, body: '#991b1b', eye: '#ffffff', speed: 1.5, dmg: 22, swarm: 1 },
+{ id: 'hl_snark', name: 'Snark', cat: 'Half-Life & GMod', shape: 'bug', size: 0.75, body: '#dc2626', eye: '#22c55e', speed: 3.6, dmg: 15, swarm: 3 },
+{ id: 'gmod_error', name: 'GMod ERROR', cat: 'Half-Life & GMod', shape: 'error3d', size: 1.35, body: '#ef4444', eye: '#ffffff', speed: 2.8, dmg: 30, swarm: 1, flying: true }
+];
+const CATEGORIES = ['All', 'Castle XYZ', 'Dark Fantasy RPG', 'Plague Tale', 'Mario', 'Forlorn Hollows', 'Backrooms', 'BFDI', 'Rayman', 'Half-Life & GMod'];
+let activeCat = 'All';
+let selectedUnit = ROSTER[0];
+// ==========================================
+// 2. 3D ENGINE & GAME STATE
+// ==========================================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let camYaw = 0.78;   // ~45 degrees
+let camPitch = 0.62; // Isometric tilt
+let camZoom = 1.0;
+const ARENA_RADIUS = 440;
+let mametchi = { x: 0, y: 0, z: 0, hp: 1000, maxHp: 1000, hurtTimer: 0 };
+let defenders = [];
+let enemies = [];
+let particles = [];
+let biteTexts = [];
+let wave = 1;
+let waveTimer = 0;
+let frameCount = 0;
+function resizeCanvas() {
+canvas.width = canvas.parentElement.clientWidth;
+canvas.height = canvas.parentElement.clientHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+// 3D World -> 2D Screen Projection
+function project3D(x, y, z) {
+const cosY = Math.cos(camYaw);
+const sinY = Math.sin(camYaw);
+const rx = x * cosY - z * sinY;
+const rz = x * sinY + z * cosY;
+const cosP = Math.cos(camPitch);
+const sinP = Math.sin(camPitch);
+const screenX = canvas.width / 2 + rx * camZoom;
+const screenY = canvas.height / 2 + (rz * sinP - y * cosP) * camZoom;
+const depth = rz * cosP + y * sinP;
+return { x: screenX, y: screenY, depth, scale: camZoom };
+}
+// Inverse Screen -> 3D Ground Plane (y = 0)
+function screenToGround(sx, sy) {
+const dx = (sx - canvas.width / 2) / camZoom;
+const dy = (sy - canvas.height / 2) / camZoom;
+const rz = dy / Math.sin(camPitch);
+const rx = dx;
+const cosY = Math.cos(-camYaw);
+const sinY = Math.sin(-camYaw);
+const wx = rx * cosY - rz * sinY;
+const wz = rx * sinY + rz * cosY;
+return { x: wx, z: wz };
+}
+// ==========================================
+// 3. CUSTOM 3D CREATURE RENDERER
+// ==========================================
+function drawCreatureShape(c, unit, sx, sy, scale, facingRight, animTime, isBiting) {
+c.save();
+c.translate(sx, sy);
+const dir = facingRight ? 1 : -1;
+c.scale(scale * unit.size * dir, scale * unit.size);
+const biteJaw = isBiting ? Math.abs(Math.sin(animTime * 0.6)) * 7 : 0;
+const flap = Math.sin(animTime * 0.35) * 14;
+// Shadow on ground
+c.fillStyle = 'rgba(0,0,0,0.35)';
+c.beginPath();
+c.ellipse(0, 6, 14, 6, 0, 0, Math.PI * 2);
+c.fill();
+if (unit.flying) {
+c.translate(0, -18 + Math.sin(animTime * 0.15) * 4);
+}
+switch (unit.shape) {
+case 'cxyz_rodent': {
+// Exact match to user's Castle XYZ drawing: curved black tail, humped black body, curved purple-grey ears, two red eyes, black nose
+c.strokeStyle = unit.body;
+c.lineWidth = 4;
+c.lineCap = 'round';
+c.beginPath();
+c.moveTo(-12, -2);
+c.quadraticCurveTo(-22, -10, -28, -4);
+c.stroke();
+// Main black body
+c.fillStyle = unit.body;
+c.beginPath();
+c.moveTo(-14, 4);
+c.quadraticCurveTo(-10, -12, 4, -10);
+c.lineTo(18, 0 + biteJaw * 0.3);
+c.lineTo(15, 4);
+c.closePath();
+c.fill();
+// Back Ear (2 visible ears rule)
+c.strokeStyle = unit.ear;
+c.lineWidth = 2.6;
+c.beginPath();
+c.arc(6, -9, 5.5, Math.PI * 0.8, Math.PI * 2.1);
+c.stroke();
+// Front Ear
+c.fillStyle = unit.body;
+c.beginPath();
+c.arc(2, -7, 6, 0, Math.PI * 2);
+c.fill();
+c.strokeStyle = unit.ear;
+c.lineWidth = 2.8;
+c.beginPath();
+c.arc(2, -7, 6, Math.PI * 0.6, Math.PI * 1.9);
+c.stroke();
+// Two glowing red eyes (matching drawing)
+c.fillStyle = unit.eye;
+c.beginPath();
+c.arc(9, -4, 2.2, 0, Math.PI * 2);
+c.arc(14, -5.5, 2.2, 0, Math.PI * 2);
+c.fill();
+// Nose tip
+c.fillStyle = '#000';
+c.beginPath();
+c.arc(18, 0, 2.5, 0, Math.PI * 2);
+c.fill();
+break;
+}
+case 'rodent':
+case 'armored_rat': {
+// Tail
+c.strokeStyle = '#9ca3af';
+c.lineWidth = 2.2;
+c.beginPath();
+c.moveTo(-11, 1);
+c.quadraticCurveTo(-20, -6, -24, 1);
+c.stroke();
+// Body
+c.fillStyle = unit.body;
+c.beginPath();
+c.ellipse(0, -2, 13, 8, 0, 0, Math.PI * 2);
+c.fill();
+// Armor plate if Armored Rat
+if (unit.shape === 'armored_rat') {
+c.fillStyle = '#94a3b8';
+c.beginPath();
+c.arc(-1, -3, 9, Math.PI, 0);
+c.fill();
+}
+// Snout & Jaw
+c.fillStyle = unit.body;
+c.beginPath();
+c.moveTo(8, -6);
+c.lineTo(17, -2);
+c.lineTo(10, 2 + biteJaw * 0.5);
+c.closePath();
+c.fill();
+// TWO EARS explicitly shown
+c.fillStyle = unit.ear || '#f472b6';
+c.beginPath();
+c.arc(5, -9, 3.8, 0, Math.PI * 2); // Far ear
+c.fill();
+c.beginPath();
+c.arc(1, -8, 4.2, 0, Math.PI * 2); // Near ear
+c.fill();
+c.strokeStyle = unit.body;
+c.lineWidth = 1.2;
+c.stroke();
+// Eye & Nose
+c.fillStyle = unit.eye;
+c.beginPath();
+c.arc(10, -3.5, 1.8, 0, Math.PI * 2);
+c.fill();
+c.fillStyle = '#fda4af';
+c.beginPath();
+c.arc(17, -2, 1.8, 0, Math.PI * 2);
+c.fill();
+break;
+}
+case 'bat': {
+// Flapping Wings
+c.fillStyle = unit.body;
+c.beginPath();
+c.moveTo(0, -2);
+c.quadraticCurveTo(-10, -16 + flap, -20, -6 + flap);
+c.lineTo(-8, 2);
+c.closePath();
+c.fill();
+c.beginPath();
+c.moveTo(0, -2);
+c.quadraticCurveTo(10, -16 + flap, 20, -6 + flap);
+c.lineTo(8, 2);
+c.closePath();
+c.fill();
+// Body & Two Pointed Ears
+c.beginPath();
+c.arc(0, 0, 6.5, 0, Math.PI * 2);
+c.fill();
+c.beginPath();
+c.moveTo(-4, -5); c.lineTo(-6, -12); c.lineTo(-1, -6);
+c.moveTo(4, -5); c.lineTo(6, -12); c.lineTo(1, -6);
+c.fill();
+// Glowing Eyes & Fangs
+c.fillStyle = unit.eye;
+c.fillRect(-3, -2, 2, 2);
+c.fillRect(2, -2, 2, 2);
+c.fillStyle = '#fff';
+c.fillRect(-2, 2, 1.5, 2.5 + biteJaw * 0.2);
+c.fillRect(2, 2, 1.5, 2.5 + biteJaw * 0.2);
+break;
+}
+case 'crow': {
+// Flapping Wings
+c.fillStyle = '#1e293b';
+c.beginPath();
+c.moveTo(-2, -3);
+c.quadraticCurveTo(-12, -18 + flap, -20, -5 + flap);
+c.lineTo(-6, 2);
+c.closePath();
+c.fill();
+// Body & Head
+c.fillStyle = unit.body;
+c.beginPath();
+c.ellipse(0, 0, 10, 6.5, -0.2, 0, Math.PI * 2);
+c.fill();
+c.beginPath();
+c.arc(8, -5, 5.5, 0, Math.PI * 2);
+c.fill();
+// Sharp Beak (Upper & Lower for biting)
+c.fillStyle = unit.beak || '#f59e0b';
+c.beginPath();
+c.moveTo(12, -7);
+c.lineTo(21, -4);
+c.lineTo(12, -3);
+c.closePath();
+c.fill();
+c.beginPath();
+c.moveTo(12, -3);
+c.lineTo(19, -2 + biteJaw * 0.5);
+c.lineTo(12, -1);
+c.closePath();
+c.fill();
+// Eye
+c.fillStyle = unit.eye;
+c.beginPath();
+c.arc(9, -6, 1.6, 0, Math.PI * 2);
+c.fill();
+break;
+}
+case 'goomba': {
+c.fillStyle = '#fef3c7';
+c.fillRect(-4, -2, 8, 7);
+c.fillStyle = unit.body;
+c.beginPath();
+c.arc(0, -4, 11, Math.PI, 0);
+c.lineTo(11, 0);
+c.lineTo(-11, 0);
+c.closePath();
+c.fill();
+c.fillStyle = '#fff';
+c.fillRect(-5, -7, 3, 5);
+c.fillRect(2, -7, 3, 5);
+c.fillStyle = '#000';
+c.fillRect(-4, -6, 2, 3);
+c.fillRect(3, -6, 2, 3);
+break;
+}
+case 'monty': {
+c.fillStyle = unit.body;
+c.beginPath();
+c.arc(0, -3, 11, 0, Math.PI * 2);
+c.fill();
+c.fillStyle = '#fde68a';
+c.beginPath();
+c.ellipse(5, -2, 6, 5, 0, 0, Math.PI * 2);
+c.fill();
+c.fillStyle = '#111';
+c.beginPath();
+c.arc(9, -3, 2.2, 0, Math.PI * 2);
+c.arc(3, -6, 1.8, 0, Math.PI * 2);
+c.fill();
+break;
+}
+case 'chomp': {
+c.fillStyle = unit.body;
+c.beginPath();
+c.arc(0, -6, 13, 0, Math.PI * 2);
+c.fill();
+// Open biting mouth
+c.fillStyle = '#dc2626';
+c.beginPath();
+c.moveTo(0, -6);
+c.lineTo(13, -12 - biteJaw * 0.4);
+c.lineTo(13, 0 + biteJaw * 0.4);
+c.closePath();
+c.fill();
+c.fillStyle = '#fff';
+c.beginPath();
+c.arc(3, -11, 3, 0, Math.PI * 2);
+c.fill();
+break;
+}
+case 'error3d': {
+c.fillStyle = '#ef4444';
+c.font = 'bold 13px monospace';
+c.textAlign = 'center';
+c.fillText('ERROR', 0, 0);
+break;
+}
+default: {
+// Stylized 3D creature body with biting jaws & glowing eyes
+c.fillStyle = unit.body;
+c.beginPath();
+c.roundRect(-10, -14, 20, 18, 6);
+c.fill();
+// Biting mouth
+c.fillStyle = '#991b1b';
+c.fillRect(2, -6, 9, 4 + biteJaw * 0.5);
+c.fillStyle = '#fff';
+c.fillRect(4, -6, 2, 2);
+c.fillRect(8, -6, 2, 2);
+// Eyes
+c.fillStyle = unit.eye || '#facc15';
+c.beginPath();
+c.arc(3, -10, 2.2, 0, Math.PI * 2);
+c.arc(8, -10, 2.2, 0, Math.PI * 2);
+c.fill();
+break;
+}
+}
+c.restore();
+}
+// ==========================================
+// 4. ENEMY RENDERER (Drums, Taikos, Timpanis, Violins, Kings, Female Kings)
+// ==========================================
+const ENEMY_TYPES = [
+{ name: 'Drum', hp: 70, speed: 1.2, dmg: 8, color: '#dc2626', accent: '#facc15' },
+{ name: 'Taiko', hp: 110, speed: 1.0, dmg: 12, color: '#991b1b', accent: '#fde68a' },
+{ name: 'Timpani', hp: 140, speed: 0.9, dmg: 15, color: '#d97706', accent: '#fef3c7' },
+{ name: 'Violin', hp: 65, speed: 1.5, dmg: 9, color: '#92400e', accent: '#f59e0b' },
+{ name: 'King', hp: 220, speed: 0.85, dmg: 20, color: '#2563eb', accent: '#facc15' },
+{ name: 'Female King', hp: 220, speed: 0.9, dmg: 20, color: '#db2777', accent: '#facc15' }
+];
+function drawEnemy(c, e, sx, sy, scale) {
+c.save();
+c.translate(sx, sy);
+c.scale(scale, scale);
+// Shadow
+c.fillStyle = 'rgba(0,0,0,0.4)';
+c.beginPath();
+c.ellipse(0, 6, 15, 7, 0, 0, Math.PI * 2);
+c.fill();
+if (e.type.name === 'Drum' || e.type.name === 'Taiko' || e.type.name === 'Timpani') {
+const r = e.type.name === 'Timpani' ? 16 : (e.type.name === 'Taiko' ? 14 : 11);
+c.fillStyle = e.type.color;
+c.beginPath();
+c.ellipse(0, -10, r, r * 0.9, 0, 0, Math.PI * 2);
+c.fill();
+c.fillStyle = e.type.accent;
+c.beginPath();
+c.ellipse(0, -16, r * 0.9, r * 0.4, 0, 0, Math.PI * 2);
+c.fill();
+} else if (e.type.name === 'Violin') {
+c.fillStyle = e.type.color;
+c.beginPath();
+c.ellipse(0, -8, 8, 10, 0, 0, Math.PI * 2);
+c.ellipse(0, -18, 6, 7, 0, 0, Math.PI * 2);
+c.fill();
+c.fillRect(-1.5, -30, 3, 12);
+} else {
+// King & Female King
+c.fillStyle = e.type.color;
+c.beginPath();
+c.moveTo(-12, 4);
+c.lineTo(-8, -18);
+c.lineTo(8, -18);
+c.lineTo(12, 4);
+c.closePath();
+c.fill();
+// Head
+c.fillStyle = '#fed7aa';
+c.beginPath();
+c.arc(0, -23, 7, 0, Math.PI * 2);
+c.fill();
+// Crown
+c.fillStyle = '#facc15';
+c.beginPath();
+c.moveTo(-7, -28);
+c.lineTo(-7, -35);
+c.lineTo(-2, -31);
+c.lineTo(0, -36);
+c.lineTo(2, -31);
+c.lineTo(7, -35);
+c.lineTo(7, -28);
+c.closePath();
+c.fill();
+}
+// Health bar & Name
+const hpPct = Math.max(0, e.hp / e.maxHp);
+c.fillStyle = '#0f172a';
+c.fillRect(-16, -44, 32, 4);
+c.fillStyle = '#ef4444';
+c.fillRect(-16, -44, 32 * hpPct, 4);
+c.fillStyle = '#fff';
+c.font = 'bold 9px sans-serif';
+c.textAlign = 'center';
+c.fillText(e.type.name, 0, -47);
+c.restore();
+}
+// ==========================================
+// 5. MAMETCHI RENDERER (Center VIP)
+// ==========================================
+function drawMametchi(c, sx, sy, scale) {
+c.save();
+c.translate(sx, sy);
+c.scale(scale * 1.25, scale * 1.25);
+// Glowing pedestal
+c.fillStyle = 'rgba(56, 189, 248, 0.25)';
+c.beginPath();
+c.ellipse(0, 8, 28, 13, 0, 0, Math.PI * 2);
+c.fill();
+// Blue body
+c.fillStyle = '#2563eb';
+c.beginPath();
+c.roundRect(-10, -10, 20, 16, 6);
+c.fill();
+// Yellow arms & feet
+c.fillStyle = '#fde047';
+c.beginPath();
+c.arc(-13, -4, 4, 0, Math.PI * 2);
+c.arc(13, -4, 4, 0, Math.PI * 2);
+c.ellipse(-6, 7, 5, 3, 0, 0, Math.PI * 2);
+c.ellipse(6, 7, 5, 3, 0, 0, Math.PI * 2);
+c.fill();
+// Mametchi Head & Dark Blue Ears
+c.fillStyle = '#1e3a8a';
+c.beginPath();
+c.ellipse(-9, -28, 4.5, 9, -0.2, 0, Math.PI * 2);
+c.ellipse(9, -28, 4.5, 9, 0.2, 0, Math.PI * 2);
+c.fill();
+c.fillStyle = mametchi.hurtTimer > 0 ? '#fca5a5' : '#fef08a';
+c.beginPath();
+c.ellipse(0, -19, 14, 11, 0, 0, Math.PI * 2);
+c.fill();
+// Big cute eyes & smile
+c.fillStyle = '#111827';
+c.beginPath();
+c.arc(-5, -20, 2.6, 0, Math.PI * 2);
+c.arc(5, -20, 2.6, 0, Math.PI * 2);
+c.fill();
+c.fillStyle = '#fff';
+c.beginPath();
+c.arc(-5.5, -21, 1, 0, Math.PI * 2);
+c.arc(4.5, -21, 1, 0, Math.PI * 2);
+c.fill();
+c.strokeStyle = '#111827';
+c.lineWidth = 1.5;
+c.beginPath();
+c.arc(0, -16, 3, 0.1 * Math.PI, 0.9 * Math.PI);
+c.stroke();
+c.fillStyle = '#38bdf8';
+c.font = 'bold 10px sans-serif';
+c.textAlign = 'center';
+c.fillText('MAMETCHI', 0, -42);
+c.restore();
+}
+// ==========================================
+// 6. SIDEBAR & CONTROLS
+// ==========================================
+function initSidebar() {
+const tabWrap = document.getElementById('cat-tabs');
+CATEGORIES.forEach(cat => {
+const btn = document.createElement('button');
+btn.className = 'cat-btn' + (cat === activeCat ? ' active' : '');
+btn.textContent = cat;
+btn.onclick = () => {
+activeCat = cat;
+document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+btn.classList.add('active');
+renderUnitGrid();
+};
+tabWrap.appendChild(btn);
+});
+renderUnitGrid();
+}
+function renderUnitGrid() {
+const grid = document.getElementById('unit-list');
+const query = document.getElementById('unitSearch').value.toLowerCase();
+grid.innerHTML = '';
+ROSTER.filter(u => {
+const matchCat = activeCat === 'All' || u.cat === activeCat;
+const matchText = u.name.toLowerCase().includes(query) || u.cat.toLowerCase().includes(query);
+return matchCat && matchText;
+}).forEach(unit => {
+const card = document.createElement('div');
+card.className = 'unit-card' + (selectedUnit.id === unit.id ? ' selected' : '');
+card.onclick = () => {
+selectedUnit = unit;
+document.getElementById('selectedLabel').textContent = unit.name;
+renderUnitGrid();
+};
+const preview = document.createElement('canvas');
+preview.width = 64;
+preview.height = 52;
+const pctx = preview.getContext('2d');
+drawCreatureShape(pctx, unit, 32, 34, 1.15, true, 10, false);
+const nameEl = document.createElement('div');
+nameEl.className = 'u-name';
+nameEl.textContent = unit.name;
+const tagEl = document.createElement('div');
+tagEl.className = 'u-tag';
+tagEl.textContent = unit.swarm > 1 ? ${unit.cat} (x${unit.swarm}) : unit.cat;
+card.appendChild(preview);
+card.appendChild(nameEl);
+card.appendChild(tagEl);
+grid.appendChild(card);
+});
+}
+// ==========================================
+// 7. SPAWNING & INPUT HANDLING
+// ==========================================
+function spawnDefenderAt(wx, wz) {
+const count = selectedUnit.swarm || 1;
+for (let i = 0; i < count; i++) {
+const ox = count > 1 ? (Math.random() - 0.5) * 36 : 0;
+const oz = count > 1 ? (Math.random() - 0.5) * 36 : 0;
+defenders.push({
+unit: selectedUnit,
+x: wx + ox,
+y: 0,
+z: wz + oz,
+hp: 150,
+biteCooldown: 0,
+isBiting: false,
+facingRight: true,
+phase: Math.random() * 100
+});
+}
+}
+function spawnWaveNow() {
+const count = 4 + wave * 2;
+for (let i = 0; i < count; i++) {
+const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+const dist = ARENA_RADIUS + 40 + Math.random() * 80;
+const type = ENEMY_TYPES[Math.floor(Math.random() * ENEMY_TYPES.length)];
+enemies.push({
+type,
+x: Math.cos(angle) * dist,
+y: 0,
+z: Math.sin(angle) * dist,
+hp: type.hp + wave * 15,
+maxHp: type.hp + wave * 15,
+atkCooldown: 0
+});
+}
+wave++;
+document.getElementById('waveNum').textContent = wave;
+}
+function healMametchi() {
+mametchi.hp = mametchi.maxHp;
+}
+function clearDefenders() {
+defenders = [];
+}
+let isLeftDown = false;
+let isRightDown = false;
+let lastMouseX = 0;
+let spawnThrottle = 0;
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('mousedown', e => {
+const rect = canvas.getBoundingClientRect();
+const sx = e.clientX - rect.left;
+const sy = e.clientY - rect.top;
+if (e.button === 0) {
+isLeftDown = true;
+const pos = screenToGround(sx, sy);
+spawnDefenderAt(pos.x, pos.z);
+spawnThrottle = 4;
+} else if (e.button === 2) {
+isRightDown = true;
+lastMouseX = e.clientX;
+}
+});
+canvas.addEventListener('mousemove', e => {
+if (isLeftDown) {
+if (spawnThrottle <= 0) {
+const rect = canvas.getBoundingClientRect();
+const pos = screenToGround(e.clientX - rect.left, e.clientY - rect.top);
+spawnDefenderAt(pos.x, pos.z);
+spawnThrottle = 5;
+}
+}
+if (isRightDown) {
+const dx = e.clientX - lastMouseX;
+camYaw += dx * 0.008;
+lastMouseX = e.clientX;
+const deg = Math.round(((camYaw * 180 / Math.PI) % 360 + 360) % 360);
+document.getElementById('camAngleLabel').textContent = deg + '°';
+}
+});
+window.addEventListener('mouseup', () => {
+isLeftDown = false;
+isRightDown = false;
+});
+canvas.addEventListener('wheel', e => {
+e.preventDefault();
+camZoom = Math.max(0.5, Math.min(2.2, camZoom - e.deltaY * 0.001));
+}, { passive: false });
+// ==========================================
+// 8. SIMULATION & RENDER LOOP
+// ==========================================
+function update() {
+frameCount++;
+if (spawnThrottle > 0) spawnThrottle--;
+if (mametchi.hurtTimer > 0) mametchi.hurtTimer--;
+// Automatic waves
+waveTimer++;
+if (enemies.length === 0 && waveTimer > 120) {
+spawnWaveNow();
+waveTimer = 0;
+}
+// Update Enemies (March toward Mametchi)
+for (let i = enemies.length - 1; i >= 0; i--) {
+const e = enemies[i];
+const dist = Math.hypot(e.x, e.z);
+if (dist > 34) {
+e.x -= (e.x / dist) * e.type.speed;
+e.z -= (e.z / dist) * e.type.speed;
+} else {
+if (e.atkCooldown <= 0) {
+mametchi.hp = Math.max(0, mametchi.hp - e.type.dmg);
+mametchi.hurtTimer = 8;
+e.atkCooldown = 45;
+}
+}
+if (e.atkCooldown > 0) e.atkCooldown--;
+}
+// Update Defenders (Chase nearest enemy and BITE ONLY)
+for (let i = 0; i < defenders.length; i++) {
+const d = defenders[i];
+if (d.biteCooldown > 0) d.biteCooldown--;
+d.isBiting = d.biteCooldown > 10;
+let nearest = null;
+let bestDist = Infinity;
+for (let j = 0; j < enemies.length; j++) {
+const e = enemies[j];
+const dist = Math.hypot(e.x - d.x, e.z - d.z);
+if (dist < bestDist) {
+bestDist = dist;
+nearest = e;
+}
+}
+if (nearest) {
+const dx = nearest.x - d.x;
+const dz = nearest.z - d.z;
+const screenDx = project3D(nearest.x, 0, nearest.z).x - project3D(d.x, 0, d.z).x;
+d.facingRight = screenDx >= 0;
+if (bestDist > 24) {
+d.x += (dx / bestDist) * d.unit.speed;
+d.z += (dz / bestDist) * d.unit.speed;
+} else {
+// BITE ATTACK
+if (d.biteCooldown <= 0) {
+nearest.hp -= d.unit.dmg;
+d.biteCooldown = 22;
+d.isBiting = true;
+biteTexts.push({
+x: nearest.x,
+y: 35,
+z: nearest.z,
+life: 24,
+text: 'CHOMP!'
+});
+if (nearest.hp <= 0) {
+const idx = enemies.indexOf(nearest);
+if (idx !== -1) enemies.splice(idx, 1);
+}
+}
+}
+} else {
+// Orbit around Mametchi when no enemies are present
+const angle = frameCount * 0.015 + i * 0.5;
+const targetX = Math.cos(angle) * (70 + (i % 6) * 18);
+const targetZ = Math.sin(angle) * (70 + (i % 6) * 18);
+d.x += (targetX - d.x) * 0.04;
+d.z += (targetZ - d.z) * 0.04;
+}
+}
+// Update Bite Effects
+for (let i = biteTexts.length - 1; i >= 0; i--) {
+biteTexts[i].y += 0.9;
+biteTexts[i].life--;
+if (biteTexts[i].life <= 0) biteTexts.splice(i, 1);
+}
+document.getElementById('defCount').textContent = defenders.length;
+document.getElementById('eneCount').textContent = enemies.length;
+document.getElementById('mametchiHp').textContent = mametchi.hp;
+}
+function drawArena3D() {
+// Draw 3D Circular Platform & Grid
+const steps = 64;
+ctx.save();
+ctx.beginPath();
+for (let i = 0; i <= steps; i++) {
+const a = (i / steps) * Math.PI * 2;
+const p = project3D(Math.cos(a) * ARENA_RADIUS, 0, Math.sin(a) * ARENA_RADIUS);
+if (i === 0) ctx.moveTo(p.x, p.y);
+else ctx.lineTo(p.x, p.y);
+}
+ctx.fillStyle = '#141c2b';
+ctx.fill();
+ctx.lineWidth = 3;
+ctx.strokeStyle = '#38bdf8';
+ctx.stroke();
+// 3D Floor Grid Lines
+ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+ctx.lineWidth = 1;
+for (let g = -360; g <= 360; g += 60) {
+const maxChord = Math.sqrt(Math.max(0, ARENA_RADIUS * ARENA_RADIUS - g * g));
+const p1 = project3D(g, 0, -maxChord);
+const p2 = project3D(g, 0, maxChord);
+ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+const p3 = project3D(-maxChord, 0, g);
+const p4 = project3D(maxChord, 0, g);
+ctx.beginPath(); ctx.moveTo(p3.x, p3.y); ctx.lineTo(p4.x, p4.y); ctx.stroke();
+}
+ctx.restore();
+}
+function render() {
+ctx.clearRect(0, 0, canvas.width, canvas.height);
+drawArena3D();
+// Collect all 3D entities for Z-buffer painter's sorting
+const renderables = [];
+const mProj = project3D(mametchi.x, mametchi.y, mametchi.z);
+renderables.push({
+depth: mProj.depth,
+draw: () => drawMametchi(ctx, mProj.x, mProj.y, mProj.scale)
+});
+defenders.forEach(d => {
+const p = project3D(d.x, d.y, d.z);
+renderables.push({
+depth: p.depth,
+draw: () => drawCreatureShape(ctx, d.unit, p.x, p.y, p.scale, d.facingRight, frameCount + d.phase, d.isBiting)
+});
+});
+enemies.forEach(e => {
+const p = project3D(e.x, e.y, e.z);
+renderables.push({
+depth: p.depth,
+draw: () => drawEnemy(ctx, e, p.x, p.y, p.scale)
+});
+});
+// Sort back-to-front in 3D space
+renderables.sort((a, b) => a.depth - b.depth);
+renderables.forEach(r => r.draw());
+// Draw floating CHOMP! bite text
+biteTexts.forEach(bt => {
+const p = project3D(bt.x, bt.y, bt.z);
